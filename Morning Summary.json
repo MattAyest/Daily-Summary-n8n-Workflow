@@ -1,0 +1,947 @@
+{
+  "name": "Morning Summary",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 5,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1696,
+        -1264
+      ],
+      "id": "1fdb3e2f-94de-41e0-bcde-6bb23c35b2c1",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 25,
+        "filters": {
+          "q": "=after:1d category:primary is:unread"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -432,
+        -848
+      ],
+      "id": "60451be0-ed5e-463d-999f-d9c7021eb733",
+      "name": "Get many messages",
+      "webhookId": "2257a24f-4a6d-4cb1-a713-29e650b4f406",
+      "alwaysOutputData": true,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "UVKx3eN0hNGYmkFk",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.XX/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"model\": \"qwen2.5:14b-instruct-q6_K\",\n  \"prompt\": \"\",\n  \"stream\": false,\n  \"keep_alive\": 0\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1296,
+        -592
+      ],
+      "id": "67dbdb91-561b-4aa2-9613-b95dbcd40507",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.XX/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"model\": \"qwen3.6:35b-a3b\",\n  \"prompt\": \"warmup\",\n  \"keep_alive\": \"1h\",\n  \"stream\": false\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1072,
+        -592
+      ],
+      "id": "acf8ba4a-3e08-4795-89f0-fb6c7d453ba9",
+      "name": "HTTP Request1",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6933124b-1398-4c09-9f8c-85dce9471f27",
+              "leftValue": "={{ $json.models.some(m => m.name.includes('35b')) }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -640,
+        -592
+      ],
+      "id": "c3abd400-e555-4184-a06c-f928fa1f80c3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -432,
+        -496
+      ],
+      "id": "a65304f8-2e50-453e-81ae-0c43d6b2294a",
+      "name": "Wait",
+      "webhookId": "8aa878a3-d07e-496a-b306-f32eb875b725"
+    },
+    {
+      "parameters": {
+        "url": "http://192.168.XX/api/ps",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -848,
+        -592
+      ],
+      "id": "48baf4a3-7bf2-4209-938c-80d9e7108fd3",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "model": "qwen3.6:35b-a3b",
+        "options": {
+          "temperature": 0.2,
+          "keepAlive": "0",
+          "numCtx": 32768,
+          "numPredict": 4096
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmOllama",
+      "typeVersion": 1,
+      "position": [
+        288,
+        -560
+      ],
+      "id": "213992ab-4f51-483a-8ef1-fed44395c6fa",
+      "name": "Ollama Model",
+      "notesInFlow": false,
+      "credentials": {
+        "ollamaApi": {
+          "id": "IYejrHFQYktOyIqZ",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 7
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -128,
+        -1680
+      ],
+      "id": "90a0e389-ea5e-4e50-ad02-15fbb51cc462",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Post-Merge Transformation\nconst items = $input.all();\nlet agenda = \"--- CALENDAR ENTRIES ---\\n\";\nlet emails = \"--- URGENT EMAILS ---\\n\";\n\nfor (const item of items) {\n  // Check if it's a Calendar item\n  if (item.json.summary) {\n    agenda += `Event: ${item.json.summary} | Time: ${item.json.start.date}\\n`;\n  } \n  // Check if it's a Gmail item\n  else if (item.json.snippet) {\n    agenda += `From: ${item.json.from} | Subj: ${item.json.subject} | Snippet: ${item.json.snippet}\\n`;\n  }\n}\n\nreturn [{ json: { cleanContext: agenda + \"\\n\" + emails } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -768
+      ],
+      "id": "46ff38dd-2baa-47ad-8cbd-5bb8ed815278",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "channelId": "=rjc4b7hedfbx8kewyo14tk67eo",
+        "message": "={{ $json.text }}",
+        "attachments": [],
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.mattermost",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        -1152
+      ],
+      "id": "9a8a8c7f-c05f-40f0-ac1c-485f84fca862",
+      "name": "Post a message",
+      "credentials": {
+        "mattermostApi": {
+          "id": "iFdnkds2UyAKVJLS",
+          "name": "Mattermost account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "Email",
+          "mode": "list",
+          "cachedResultName": "Email"
+        },
+        "limit": 25,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -432,
+        -704
+      ],
+      "id": "934a01d2-d9dc-405f-96b1-a64ee07141f8",
+      "name": "Get many events",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "pEiEgWQIkKq9Budw",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -128,
+        -768
+      ],
+      "id": "d0300e8e-9b3b-4ba4-9002-2bb62d91dffb",
+      "name": "Merge"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        864,
+        -1152
+      ],
+      "id": "8a09d0db-a993-4bfb-8417-d6d07ec6afa2",
+      "name": "Merge2"
+    },
+    {
+      "parameters": {
+        "content": "Spool up 35B node",
+        "height": 80,
+        "width": 176
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1120,
+        -688
+      ],
+      "id": "86f3214b-8d32-4324-9f6d-178836a5fb97",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "Get external information ",
+        "height": 80,
+        "width": 150
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -464,
+        -944
+      ],
+      "id": "3e87164d-87c1-49ed-a467-99dff8366dbb",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "Tidy up information",
+        "height": 80,
+        "width": 176
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        -944
+      ],
+      "id": "12881d18-235a-40a0-b039-f0826fdde5e2",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "Ai query, ollama local gemini none personal information",
+        "height": 80,
+        "width": 192
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        304,
+        -896
+      ],
+      "id": "2f07f87f-1bd7-4d6e-9dcb-8b4fcf4a0bc5",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "Post to mattermost local host chat",
+        "height": 80,
+        "width": 192
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        -1248
+      ],
+      "id": "6ab5fad0-4ab4-4305-bd94-43179dbeee6e",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "Private line\n",
+        "height": 80,
+        "width": 150
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1392,
+        -896
+      ],
+      "id": "39f01de5-9e0c-49da-bf3e-0599e75d99fb",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "Public line",
+        "height": 80,
+        "width": 150
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1088,
+        -1184
+      ],
+      "id": "5a0b7339-c665-4cf4-8f0a-560c9d7c7750",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "content": "Get external information ",
+        "height": 80,
+        "width": 150
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        -2272
+      ],
+      "id": "8fafa996-b0b6-4b3e-9b57-df213e092e8b",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        -2160
+      ],
+      "id": "0878a2a7-b449-4db0-9536-83b048e0c1da",
+      "name": "BBC news world",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://feeds.bbci.co.uk/news/rss.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        -2016
+      ],
+      "id": "c535f447-35b0-4ad4-99c6-14f10faae555",
+      "name": "BBC top stories",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.npr.org/rss/rss.php?id=1001",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        -1872
+      ],
+      "id": "dde9f546-562a-4ed7-83de-778e8c7c9aa5",
+      "name": "NPR",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.reuters.com/arc/outboundfeeds/news-handler/?outputType=xml&region=world",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        -1568
+      ],
+      "id": "cb376454-49ad-42d5-8b68-767515c2c589",
+      "name": "Reuters",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://feeds.arstechnica.com/arstechnica/index",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        -1424
+      ],
+      "id": "7d8f31cf-9a09-47f4-8c3e-61d86139d9dc",
+      "name": "Ars Technica",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://rss.dw.com/rdf/rss-en-all",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        -1296
+      ],
+      "id": "b91e0149-7fc4-4562-a728-0eb8c247cb3a",
+      "name": "DW (germany world)",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.france24.com/en/rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -432,
+        -1712
+      ],
+      "id": "ac86830c-998b-413f-a27f-1f89d0e8188f",
+      "name": "france 24 (world)",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        288,
+        -1376
+      ],
+      "id": "57e23493-58a2-417d-98a9-136b227bbfd7",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Vlrg36Qg6Yq15qKU",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst textBlock = items.map((item, index) => {\n  return `[STORY ${index + 1}]\\nTitle: ${item.json.title}\\nSource: ${item.json.source}\\nContext: ${item.json.description}\\n---`;\n}).join('\\n');\n\nreturn [{ json: { allNews: textBlock } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        -1600
+      ],
+      "id": "d11bcdbd-5dc7-4a26-86b4-9fa873bc0b8c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "content": "Tidy up information",
+        "height": 80,
+        "width": 176
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        -1792
+      ],
+      "id": "0fcf5ab4-5b46-470e-ac91-22c2a0c9d07a",
+      "name": "Sticky Note8"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following news stories. Identify duplicates and summarize the key events into a \"Morning Intelligence Brief.\" \n\nCategorize by region: \n1. Europe (Focus on DW and France 24 sources)\n2. Asia/Global South (Focus on Al Jazeera and SCMP)\n3. Tech/Science (Focus on Ars Technica)\n\nHere is the data:\n{{ $json.allNews }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        288,
+        -1600
+      ],
+      "id": "a9e50941-75b2-48a3-a735-b7ed4350ccca",
+      "name": "Gemini"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Act as my Personal Secretary. Review my upcoming 24 hours and recent urgent emails.\n\n\n{{ $json.cleanContext }}\n\nTASK: \n1. List my schedule in chronological order.\n2. Highlight any \"Conflict Risks\" (e.g., meetings too close together).\n3. Identify 3 \"Action Required\" items from my emails.\n\nCurrent time and date is {{$now}}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Role: Executive Chief of Staff. Task: Provide a \"Zero-Reading\" daily briefing.  Structure: 1. **THE BIG THREE**: The three most important things I need to know today (Email or News). 2. **INBOX ACTIONS**:     - [URGENT]: Emails requiring a reply today.    - [FYI]: Status updates and technical newsletters. 3. **GLOBAL PULSE**:     - A 3-sentence narrative summary of the day's tech/econ landscape.     - 5 bullet points of secondary news items. 4. **CALENDAR CHECK**: Highlight any conflicts or tight transitions for tomorrow.  Constraint: If an item is not actionable or highly relevant, omit it."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        288,
+        -768
+      ],
+      "id": "18bc423f-8bd5-4fcc-b59a-c379b9522360",
+      "name": "PrivateAI",
+      "executeOnce": false,
+      "alwaysOutputData": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dateTime",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        -576
+      ],
+      "id": "cd513c6e-a29e-4825-a6ea-436355cf69fa",
+      "name": "Date & Time"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "BBC news world",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "BBC top stories",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "france 24 (world)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Ars Technica",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "DW (germany world)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NPR",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Reuters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many messages": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get many messages",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get many events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Date & Time",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "PrivateAI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "PrivateAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many events": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge2": {
+      "main": [
+        [
+          {
+            "node": "Post a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BBC news world": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BBC top stories": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "NPR": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Reuters": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Ars Technica": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "DW (germany world)": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 6
+          }
+        ]
+      ]
+    },
+    "france 24 (world)": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PrivateAI": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Date & Time": {
+      "main": [
+        [
+          {
+            "node": "PrivateAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Europe/London",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "efffd36c-240e-4ac9-8471-0cf46fd9cbc8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "cdb1cee848f779fd5013aea668dee13fe88870bd9e6fa32150aabc326b03ecc1"
+  },
+  "id": "3Q1PynVTxrvat6aG",
+  "tags": []
+}
